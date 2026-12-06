@@ -58,6 +58,71 @@ DATABASE_URL=your_db_connection_string
 pnpm dev
 ```
 
+## ⚡ Quick Start：安装与启动 dsh super agent bot
+
+**dsh super agent bot**（`dsh-superagent`）是运行在 [DeepSeek Harness](https://www.deepseek.com/en/harness/) 上的主动式编码 Agent：它监听一个 GitHub 仓库（可选接入 Feishu），把获得授权的请求转成 Ticket，在独立目录与 Agent Session 中执行，并在原对话交付结果。
+
+> 上面的「快速开始」用于运行 Nemo.Q 应用本身；本节介绍如何安装并启动 dsh super agent bot。
+
+### 前置条件
+
+- Node.js `22.19+`（或 `24+`）、pnpm、git `2.32+`、Python `3.8+`、tmux
+- [GitHub CLI](https://cli.github.com/) `gh` `2.48+`
+- 一个已配置模型提供方的 DeepSeek Harness 运行环境（安装步骤会安装 `dsh`）
+- 一个供 Agent 使用的 GitHub 账号，以及该账号有写权限的仓库
+- 可选：Feishu 自建应用机器人（`lark-cli`）
+
+### 1. 安装
+
+```bash
+# 安装 DeepSeek Harness
+npm install -g @deepseek-ai/dsh@0.2.1-rc.3
+
+# 获取 dsh-superagent 并构建
+git clone https://github.com/deepseek-ai/dsh-superagent-prototype.git dsh-superagent
+cd dsh-superagent
+pnpm install && pnpm build
+
+# 创建独立的 superagent profile，并安装插件
+dsh superagent --from-default-profile web --dump-config > /dev/null
+dsh plugin --profile superagent add "link:$PWD"
+```
+
+`--from-default-profile` 只用于首次创建；已有 profile 会连同其 `cordis.patch.yml` 一起被覆盖，升级时不要重复执行。
+
+### 2. 配置
+
+```bash
+cp examples/profile.cordis.patch.yml ~/.dsh/profiles/superagent/cordis.patch.yml
+```
+
+编辑该文件，至少填充 `stateDir` 的绝对路径（例如 `/Users/you/.dsh/state/superagent`），并按需修改面板端口（默认 `3082`）。需要 Feishu 时，启用文件中的 `dsh-superagent-feishu`。完整的机器配置见 [docs/006-deployment.md](https://github.com/deepseek-ai/dsh-superagent-prototype/blob/main/docs/006-deployment.md#machine-configuration)。
+
+### 3. 启动
+
+```bash
+scripts/dsh-superagent start
+scripts/dsh-superagent status
+```
+
+打开面板 `http://127.0.0.1:3082`，在侧边栏选择 **Superagent**。首次启动会提示完成设置：
+
+1. **Sources**：填写要监听的 GitHub 仓库（`owner/name`）和 Agent 账号的 `gh` CLI 路径（例如 `~/.local/bin/gh-agent`）。
+2. **Policy**：把允许发起请求的 GitHub login 加入允许列表。
+3. **Execution**：设置 Ticket 的检出目录与 prepare 命令。
+4. **Prompts**：填写团队要求的提交身份、审查机器人等配置。
+
+`status` 退出码 `0` 表示运行正常；`1`、`2`、`3` 分别表示进程异常、组件错误和等待设置，详见 [docs/006-deployment.md](https://github.com/deepseek-ai/dsh-superagent-prototype/blob/main/docs/006-deployment.md#start-and-stop)。
+
+停止与重启：
+
+```bash
+scripts/dsh-superagent stop
+scripts/dsh-superagent restart
+```
+
+也可以让编码 Agent 按 [SETUP.md](https://github.com/deepseek-ai/dsh-superagent-prototype/blob/main/SETUP.md) 引导完成账号、Feishu 机器人和首次设置的配置。
+
 ## 📐 设计原则
 
 Nemo.Q 的设计遵循 **“减法美学”**：
